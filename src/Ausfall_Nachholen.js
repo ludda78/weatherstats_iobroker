@@ -118,6 +118,15 @@ function rekord(valueDp, textDp, wert, datum, groesser) {
 }
 
 // Line-Protocol aus den aktuellen (Zwischen-)Werten, Zeitstempel in ns
+// wetter_tag: Tageswerte (Zeitstempel = Messtag 00:00, gleicher Punkt wie Wetter_aktuell_Monat_Jahr.js -> überschreibt)
+const DAY_FIELDS = {
+    'VorTag.Temperatur_Durchschnitt': 'Temperatur_Durchschnitt',
+    'VorTag.Temperatur_Tiefstwert':   'Temperatur_Tiefstwert',
+    'VorTag.Temperatur_Hoechstwert':  'Temperatur_Hoechstwert',
+    'VorTag.Regenmenge':              'Regenmenge',
+    'VorTag.Windboee_max':            'Windboee_Max'
+};
+
 function influxZeile(measurement, felder, tsMs) {
     const f = Object.entries(felder)
         .map(([dp, feld]) => [feld, Number(g(dp))])
@@ -311,7 +320,8 @@ async function nachholen() {
         if (await tagVerarbeiten(new Date(tag))) {
             // Stand nach diesem Tag = was der Writer am Folgetag um 01:05 geschrieben hätte
             const ts = new Date(tag.getFullYear(), tag.getMonth(), tag.getDate() + 1, 1, 5, 0).getTime();
-            influxZeilen.push(influxZeile(MEASUREMENT_MONTH, MONTH_FIELDS, ts), influxZeile(MEASUREMENT_YEAR, YEAR_FIELDS, ts));
+            influxZeilen.push(influxZeile(MEASUREMENT_MONTH, MONTH_FIELDS, ts), influxZeile(MEASUREMENT_YEAR, YEAR_FIELDS, ts),
+                              influxZeile('wetter_tag', DAY_FIELDS, new Date(tag).setHours(0, 0, 0, 0)));
         }
     }
 

@@ -3,3 +3,7 @@
 .idea/
 .vscode/
 node_modules/
+
+# lokal
+__pycache__/
+docs/CLAUDE.md

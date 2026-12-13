@@ -1,5 +1,7 @@
-// Daily Weather Statistics Writer – v0.3 über global/influx
+// Daily Weather Statistics Writer – v0.4 über global/influx
 // Writes monthly + yearly running values once per day at 01:05
+// v0.4 – zusätzlich Measurement wetter_tag: Tageswerte des Vortags (ein Punkt pro Tag,
+//        Zeitstempel = Vortag 00:00 Ortszeit). Nur wenn weatherStats heute gelaufen ist (VorTag-DPs von heute).
 // Benötigt das globale Script mit influxWrite() (muss true/false zurückgeben!)
 
 const MEASUREMENT_MONTH = 'weather_monthly_running';
@@ -51,6 +53,30 @@ const YEAR_TEMPLATE = {
     '0_userdata.0.Statistik.Wetter.Jahreswerte.Windboee_max': 'Windboee_Max'
 };
 
+const MEASUREMENT_DAY = 'wetter_tag';
+const DAY_TEMPLATE = {
+    '0_userdata.0.Statistik.Wetter.VorTag.Temperatur_Durchschnitt': 'Temperatur_Durchschnitt',
+    '0_userdata.0.Statistik.Wetter.VorTag.Temperatur_Tiefstwert': 'Temperatur_Tiefstwert',
+    '0_userdata.0.Statistik.Wetter.VorTag.Temperatur_Hoechstwert': 'Temperatur_Hoechstwert',
+    '0_userdata.0.Statistik.Wetter.VorTag.Regenmenge': 'Regenmenge',
+    '0_userdata.0.Statistik.Wetter.VorTag.Windboee_max': 'Windboee_Max',
+    '0_userdata.0.Statistik.Wetter.VorTag.Sonnenscheindauer': 'Sonnenscheindauer',
+    '0_userdata.0.Statistik.Wetter.VorTag.Solarenergie': 'Solarenergie'
+};
+
+// Tageswerte des Vortags; null, wenn weatherStats heute (noch) nicht gelaufen ist
+async function buildDayLine() {
+    const heute = new Date(); heute.setHours(0, 0, 0, 0);
+    const pruef = await getStateAsync('0_userdata.0.Statistik.Wetter.VorTag.Temperatur_Durchschnitt');
+    if (!pruef || pruef.ts < heute.getTime()) {
+        console.warn('wetter_tag: VorTag-Werte sind nicht von heute (weatherStats nicht gelaufen?) - nicht geschrieben');
+        return null;
+    }
+    const line = await buildLine(MEASUREMENT_DAY, DAY_TEMPLATE);
+    const vortag = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - 1);
+    return line ? `${line} ${vortag.getTime()}000000` : null;
+}
+
 async function buildLine(measurement, template) {
     const fields = [];
     for (const [id, field] of Object.entries(template)) {
@@ -66,6 +92,7 @@ async function writeMonthlyAndYearlyStats(attempt = 1) {
     const lines = [
         await buildLine(MEASUREMENT_MONTH, MONTH_TEMPLATE),
         await buildLine(MEASUREMENT_YEAR, YEAR_TEMPLATE),
+        await buildDayLine(),
     ].filter(Boolean);
 
     if (!lines.length) {

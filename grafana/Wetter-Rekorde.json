@@ -1,0 +1,1495 @@
+{
+  "uid": "wetter-rekorde",
+  "title": "Wetter-Rekorde",
+  "tags": [
+    "wetter"
+  ],
+  "editable": true,
+  "graphTooltip": 0,
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "",
+  "time": {
+    "from": "now-1y",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "zeitraum",
+        "label": "Zeitraum",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+        },
+        "query": "import \"date\"\nimport \"array\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\njahre = from(bucket: \"iobroker\")\n  |> range(start: 2020-01-01T00:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\" and r._field == \"RegenmengeMonat\")\n  |> map(fn: (r) => ({_value: string(v: date.year(t: r._time))}))\nunion(tables: [jahre, array.from(rows: [{_value: string(v: date.year(t: now()))}, {_value: \"alle\"}])])\n  |> group()\n  |> distinct(column: \"_value\")\n  |> sort(columns: [\"_value\"], desc: true)\n",
+        "definition": "import \"date\"\nimport \"array\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\njahre = from(bucket: \"iobroker\")\n  |> range(start: 2020-01-01T00:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\" and r._field == \"RegenmengeMonat\")\n  |> map(fn: (r) => ({_value: string(v: date.year(t: r._time))}))\nunion(tables: [jahre, array.from(rows: [{_value: string(v: date.year(t: now()))}, {_value: \"alle\"}])])\n  |> group()\n  |> distinct(column: \"_value\")\n  |> sort(columns: [\"_value\"], desc: true)\n",
+        "refresh": 1,
+        "sort": 0,
+        "includeAll": false,
+        "multi": false,
+        "hide": 0,
+        "options": [],
+        "regex": "",
+        "current": {
+          "selected": true,
+          "text": "alle",
+          "value": "alle"
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "type": "row",
+      "id": 1,
+      "title": "Rekorde",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 2,
+      "type": "table",
+      "title": "Rekordwerte – ${zeitraum}",
+      "description": "Tagesmittel, wärmste Nacht und kältester Höchstwert ohne Teiltage (Datenlücke ≥ 3 h). Perioden: aufeinanderfolgende Tage. Monatsrekorde aus abgeschlossenen Monaten (Ø und trockenster Monat nur vollständige Monate). Jahresrekorde nur bei „alle“ und nur vollständige Jahre. Bei Gleichstand zählt das erste Auftreten.",
+      "gridPos": {
+        "h": 26,
+        "w": 14,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rekord"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Art"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wert"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Art": true,
+              "Rekord": true,
+              "Wert": true,
+              "Datum": true
+            },
+            "indexByName": {
+              "Art": 0,
+              "Rekord": 1,
+              "Wert": 2,
+              "Datum": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = \"${zeitraum}\" == \"alle\"\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntag = tagAlle |> filter(fn: (r) => not exists r.Teiltag or r.Teiltag != 1.0)\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nx1 = tagAlle |> filter(fn: (r) => exists r.Temperatur_Hoechstwert) |> max(column: \"Temperatur_Hoechstwert\")\n  |> map(fn: (r) => ({Nr: 1, Art: \"Tag\", Rekord: \"Höchste Temperatur\", Wert: zahl(v: r.Temperatur_Hoechstwert, d: 10.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx2 = tag |> filter(fn: (r) => exists r.Temperatur_Durchschnitt) |> max(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({Nr: 2, Art: \"Tag\", Rekord: \"Wärmster Tag (Tagesmittel)\", Wert: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx3 = tag |> filter(fn: (r) => exists r.Temperatur_Tiefstwert) |> max(column: \"Temperatur_Tiefstwert\")\n  |> map(fn: (r) => ({Nr: 3, Art: \"Tag\", Rekord: \"Wärmste Nacht (höchster Tiefstwert)\", Wert: zahl(v: r.Temperatur_Tiefstwert, d: 10.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx4 = tagAlle |> filter(fn: (r) => exists r.Temperatur_Tiefstwert) |> min(column: \"Temperatur_Tiefstwert\")\n  |> map(fn: (r) => ({Nr: 4, Art: \"Tag\", Rekord: \"Tiefste Temperatur\", Wert: zahl(v: r.Temperatur_Tiefstwert, d: 10.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx5 = tag |> filter(fn: (r) => exists r.Temperatur_Durchschnitt) |> min(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({Nr: 5, Art: \"Tag\", Rekord: \"Kältester Tag (Tagesmittel)\", Wert: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx6 = tag |> filter(fn: (r) => exists r.Temperatur_Hoechstwert) |> min(column: \"Temperatur_Hoechstwert\")\n  |> map(fn: (r) => ({Nr: 6, Art: \"Tag\", Rekord: \"Kältester Tag (niedrigster Höchstwert)\", Wert: zahl(v: r.Temperatur_Hoechstwert, d: 10.0) + \" °C\", Datum: tagStr(t: r._time)}))\nx7 = tagAlle |> filter(fn: (r) => exists r.Regenmenge) |> max(column: \"Regenmenge\")\n  |> map(fn: (r) => ({Nr: 7, Art: \"Tag\", Rekord: \"Meister Regen an einem Tag\", Wert: zahl(v: r.Regenmenge, d: 10.0) + \" l/m²\", Datum: tagStr(t: r._time)}))\nx8 = tagAlle |> filter(fn: (r) => exists r.Windboee_Max) |> max(column: \"Windboee_Max\")\n  |> map(fn: (r) => ({Nr: 8, Art: \"Tag\", Rekord: \"Stärkste Windböe\", Wert: zahl(v: r.Windboee_Max, d: 10.0) + \" km/h\", Datum: tagStr(t: r._time)}))\nx9 = tagAlle |> stateCount(fn: (r) => r.Regenmenge < 0.1, column: \"n\") |> max(column: \"n\") |> filter(fn: (r) => r.n > 0)\n  |> map(fn: (r) => ({Nr: 9, Art: \"Periode\", Rekord: \"Längste Trockenperiode (Tage ohne Regen)\", Wert: string(v: r.n) + (if r.n == 1 then \" Tag\" else \" Tage\"), Datum: tagStr(t: date.sub(d: duration(v: string(v: r.n - 1) + \"d\"), from: r._time)) + \" – \" + tagStr(t: r._time)}))\nx10 = tagAlle |> stateCount(fn: (r) => r.Regenmenge >= 0.1, column: \"n\") |> max(column: \"n\") |> filter(fn: (r) => r.n > 0)\n  |> map(fn: (r) => ({Nr: 10, Art: \"Periode\", Rekord: \"Längste Regenperiode (Tage mit Regen in Folge)\", Wert: string(v: r.n) + (if r.n == 1 then \" Tag\" else \" Tage\"), Datum: tagStr(t: date.sub(d: duration(v: string(v: r.n - 1) + \"d\"), from: r._time)) + \" – \" + tagStr(t: r._time)}))\nx11 = tagAlle |> stateCount(fn: (r) => r.Temperatur_Hoechstwert > 25.0, column: \"n\") |> max(column: \"n\") |> filter(fn: (r) => r.n > 0)\n  |> map(fn: (r) => ({Nr: 11, Art: \"Periode\", Rekord: \"Längste Hitzeperiode (Tage über 25 °C in Folge)\", Wert: string(v: r.n) + (if r.n == 1 then \" Tag\" else \" Tage\"), Datum: tagStr(t: date.sub(d: duration(v: string(v: r.n - 1) + \"d\"), from: r._time)) + \" – \" + tagStr(t: r._time)}))\nx12 = tagAlle |> stateCount(fn: (r) => r.Temperatur_Tiefstwert < 0.0, column: \"n\") |> max(column: \"n\") |> filter(fn: (r) => r.n > 0)\n  |> map(fn: (r) => ({Nr: 12, Art: \"Periode\", Rekord: \"Längste Frostperiode (Tage unter 0 °C in Folge)\", Wert: string(v: r.n) + (if r.n == 1 then \" Tag\" else \" Tage\"), Datum: tagStr(t: date.sub(d: duration(v: string(v: r.n - 1) + \"d\"), from: r._time)) + \" – \" + tagStr(t: r._time)}))\nx13 = monVoll |> filter(fn: (r) => exists r.Temperatur_Durchschnitt) |> max(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({Nr: 13, Art: \"Monat\", Rekord: \"Wärmster Monat\", Wert: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C\", Datum: monatStr(t: r._time)}))\nx14 = monVoll |> filter(fn: (r) => exists r.Temperatur_Durchschnitt) |> min(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({Nr: 14, Art: \"Monat\", Rekord: \"Kältester Monat\", Wert: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C\", Datum: monatStr(t: r._time)}))\nx15 = mon |> filter(fn: (r) => exists r.RegenmengeMonat) |> max(column: \"RegenmengeMonat\")\n  |> map(fn: (r) => ({Nr: 15, Art: \"Monat\", Rekord: \"Nassester Monat\", Wert: zahl(v: r.RegenmengeMonat, d: 10.0) + \" l/m²\", Datum: monatStr(t: r._time)}))\nx16 = monVoll |> filter(fn: (r) => exists r.RegenmengeMonat) |> min(column: \"RegenmengeMonat\")\n  |> map(fn: (r) => ({Nr: 16, Art: \"Monat\", Rekord: \"Trockenster Monat\", Wert: zahl(v: r.RegenmengeMonat, d: 10.0) + \" l/m²\", Datum: monatStr(t: r._time)}))\nx17 = mon |> filter(fn: (r) => exists r.Sommertage) |> max(column: \"Sommertage\")\n  |> map(fn: (r) => ({Nr: 17, Art: \"Monat\", Rekord: \"Meiste Sommertage in einem Monat\", Wert: zahl(v: r.Sommertage, d: 1.0) + \" Tage\", Datum: monatStr(t: r._time)}))\nx18 = mon |> filter(fn: (r) => exists r.Frosttage) |> max(column: \"Frosttage\")\n  |> map(fn: (r) => ({Nr: 18, Art: \"Monat\", Rekord: \"Meiste Frosttage in einem Monat\", Wert: zahl(v: r.Frosttage, d: 1.0) + \" Tage\", Datum: monatStr(t: r._time)}))\njahre = monVoll\n  |> map(fn: (r) => ({jahr: date.year(t: r._time), tage: r.tage, tsum: r.Temperatur_Durchschnitt * r.tage, regen: r.RegenmengeMonat}))\n  |> group(columns: [\"jahr\"])\n  |> reduce(identity: {n: 0, tage: 0.0, tsum: 0.0, regen: 0.0},\n      fn: (r, accumulator) => ({n: accumulator.n + 1, tage: accumulator.tage + r.tage, tsum: accumulator.tsum + r.tsum, regen: accumulator.regen + r.regen}))\n  |> filter(fn: (r) => r.n == 12 and alle)\n  |> map(fn: (r) => ({jahr: r.jahr, tmittel: r.tsum / r.tage, regen: r.regen}))\n  |> group()\nx19 = jahre |> max(column: \"tmittel\")\n  |> map(fn: (r) => ({Nr: 19, Art: \"Jahr\", Rekord: \"Wärmstes Jahr\", Wert: zahl(v: r.tmittel, d: 100.0) + \" °C\", Datum: string(v: r.jahr)}))\nx20 = jahre |> min(column: \"tmittel\")\n  |> map(fn: (r) => ({Nr: 20, Art: \"Jahr\", Rekord: \"Kältestes Jahr\", Wert: zahl(v: r.tmittel, d: 100.0) + \" °C\", Datum: string(v: r.jahr)}))\nx21 = jahre |> max(column: \"regen\")\n  |> map(fn: (r) => ({Nr: 21, Art: \"Jahr\", Rekord: \"Nassestes Jahr\", Wert: zahl(v: r.regen, d: 10.0) + \" l/m²\", Datum: string(v: r.jahr)}))\nx22 = jahre |> min(column: \"regen\")\n  |> map(fn: (r) => ({Nr: 22, Art: \"Jahr\", Rekord: \"Trockenstes Jahr\", Wert: zahl(v: r.regen, d: 10.0) + \" l/m²\", Datum: string(v: r.jahr)}))\nunion(tables: [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22])\n  |> group()\n  |> sort(columns: [\"Nr\"])\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 3,
+      "type": "table",
+      "title": "Heißeste Tage – ${zeitraum}",
+      "description": "",
+      "gridPos": {
+        "h": 13,
+        "w": 5,
+        "x": 14,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wert"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Platz"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 36
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Platz": true,
+              "Datum": true,
+              "Wert": true
+            },
+            "indexByName": {
+              "Platz": 0,
+              "Datum": 1,
+              "Wert": 2
+            },
+            "renameByName": {
+              "Platz": "#"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = \"${zeitraum}\" == \"alle\"\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntagAlle\n  |> filter(fn: (r) => exists r.Temperatur_Hoechstwert)\n  |> sort(columns: [\"Temperatur_Hoechstwert\"], desc: true)\n  |> limit(n: 10)\n  |> map(fn: (r) => ({Platz: 1, Datum: tagStr(t: r._time), Wert: r.Temperatur_Hoechstwert}))\n  |> cumulativeSum(columns: [\"Platz\"])\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 4,
+      "type": "table",
+      "title": "Kälteste Nächte – ${zeitraum}",
+      "description": "",
+      "gridPos": {
+        "h": 13,
+        "w": 5,
+        "x": 19,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wert"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Platz"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 36
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Platz": true,
+              "Datum": true,
+              "Wert": true
+            },
+            "indexByName": {
+              "Platz": 0,
+              "Datum": 1,
+              "Wert": 2
+            },
+            "renameByName": {
+              "Platz": "#"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = \"${zeitraum}\" == \"alle\"\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntagAlle\n  |> filter(fn: (r) => exists r.Temperatur_Tiefstwert)\n  |> sort(columns: [\"Temperatur_Tiefstwert\"], desc: false)\n  |> limit(n: 10)\n  |> map(fn: (r) => ({Platz: 1, Datum: tagStr(t: r._time), Wert: r.Temperatur_Tiefstwert}))\n  |> cumulativeSum(columns: [\"Platz\"])\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 5,
+      "type": "table",
+      "title": "Regenreichste Tage – ${zeitraum}",
+      "description": "",
+      "gridPos": {
+        "h": 13,
+        "w": 5,
+        "x": 14,
+        "y": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wert"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: l/m²"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Platz"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 36
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Platz": true,
+              "Datum": true,
+              "Wert": true
+            },
+            "indexByName": {
+              "Platz": 0,
+              "Datum": 1,
+              "Wert": 2
+            },
+            "renameByName": {
+              "Platz": "#"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = \"${zeitraum}\" == \"alle\"\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntagAlle\n  |> filter(fn: (r) => exists r.Regenmenge)\n  |> sort(columns: [\"Regenmenge\"], desc: true)\n  |> limit(n: 10)\n  |> map(fn: (r) => ({Platz: 1, Datum: tagStr(t: r._time), Wert: r.Regenmenge}))\n  |> cumulativeSum(columns: [\"Platz\"])\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 6,
+      "type": "table",
+      "title": "Stärkste Böen – ${zeitraum}",
+      "description": "",
+      "gridPos": {
+        "h": 13,
+        "w": 5,
+        "x": 19,
+        "y": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wert"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "velocitykmh"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Platz"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 36
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Platz": true,
+              "Datum": true,
+              "Wert": true
+            },
+            "indexByName": {
+              "Platz": 0,
+              "Datum": 1,
+              "Wert": 2
+            },
+            "renameByName": {
+              "Platz": "#"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = \"${zeitraum}\" == \"alle\"\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntagAlle\n  |> filter(fn: (r) => exists r.Windboee_Max)\n  |> sort(columns: [\"Windboee_Max\"], desc: true)\n  |> limit(n: 10)\n  |> map(fn: (r) => ({Platz: 1, Datum: tagStr(t: r._time), Wert: r.Windboee_Max}))\n  |> cumulativeSum(columns: [\"Platz\"])\n"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 7,
+      "title": "Monatsrekorde je Kalendermonat (alle Jahre)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 8,
+      "type": "table",
+      "title": "Tageswerte je Kalendermonat",
+      "description": "Extremwerte aller Tage des jeweiligen Kalendermonats über alle Jahre, mit Datum. Wärmste Nacht / kältester Tag ohne Teiltage.",
+      "gridPos": {
+        "h": 14,
+        "w": 14,
+        "x": 0,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Monat": true,
+              "0 Höchstwert": true,
+              "1 Tiefstwert": true,
+              "2 wärmste Nacht": true,
+              "3 kältester Tag": true,
+              "4 max. Regen/Tag": true,
+              "5 max. Böe": true
+            },
+            "indexByName": {
+              "Monat": 0,
+              "0 Höchstwert": 1,
+              "1 Tiefstwert": 2,
+              "2 wärmste Nacht": 3,
+              "3 kältester Tag": 4,
+              "4 max. Regen/Tag": 5,
+              "5 max. Böe": 6
+            },
+            "renameByName": {
+              "0 Höchstwert": "Höchstwert",
+              "1 Tiefstwert": "Tiefstwert",
+              "2 wärmste Nacht": "wärmste Nacht",
+              "3 kältester Tag": "kältester Tag",
+              "4 max. Regen/Tag": "max. Regen/Tag",
+              "5 max. Böe": "max. Böe"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagAlle = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_tag\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\ntag = tagAlle |> filter(fn: (r) => not exists r.Teiltag or r.Teiltag != 1.0)\ntagM = tag |> map(fn: (r) => ({r with m: date.month(t: r._time)})) |> group(columns: [\"m\"])\ntagAlleM = tagAlle |> map(fn: (r) => ({r with m: date.month(t: r._time)})) |> group(columns: [\"m\"])\nk0 = tagAlleM |> filter(fn: (r) => exists r.Temperatur_Hoechstwert) |> max(column: \"Temperatur_Hoechstwert\")\n  |> map(fn: (r) => ({m: r.m, k: \"0 Höchstwert\", v: zahl(v: r.Temperatur_Hoechstwert, d: 10.0) + \" °C  (\" + tagStr(t: r._time) + \")\"}))\nk1 = tagAlleM |> filter(fn: (r) => exists r.Temperatur_Tiefstwert) |> min(column: \"Temperatur_Tiefstwert\")\n  |> map(fn: (r) => ({m: r.m, k: \"1 Tiefstwert\", v: zahl(v: r.Temperatur_Tiefstwert, d: 10.0) + \" °C  (\" + tagStr(t: r._time) + \")\"}))\nk2 = tagM |> filter(fn: (r) => exists r.Temperatur_Tiefstwert) |> max(column: \"Temperatur_Tiefstwert\")\n  |> map(fn: (r) => ({m: r.m, k: \"2 wärmste Nacht\", v: zahl(v: r.Temperatur_Tiefstwert, d: 10.0) + \" °C  (\" + tagStr(t: r._time) + \")\"}))\nk3 = tagM |> filter(fn: (r) => exists r.Temperatur_Hoechstwert) |> min(column: \"Temperatur_Hoechstwert\")\n  |> map(fn: (r) => ({m: r.m, k: \"3 kältester Tag\", v: zahl(v: r.Temperatur_Hoechstwert, d: 10.0) + \" °C  (\" + tagStr(t: r._time) + \")\"}))\nk4 = tagAlleM |> filter(fn: (r) => exists r.Regenmenge) |> max(column: \"Regenmenge\")\n  |> map(fn: (r) => ({m: r.m, k: \"4 max. Regen/Tag\", v: zahl(v: r.Regenmenge, d: 10.0) + \" l/m²  (\" + tagStr(t: r._time) + \")\"}))\nk5 = tagAlleM |> filter(fn: (r) => exists r.Windboee_Max) |> max(column: \"Windboee_Max\")\n  |> map(fn: (r) => ({m: r.m, k: \"5 max. Böe\", v: zahl(v: r.Windboee_Max, d: 10.0) + \" km/h  (\" + tagStr(t: r._time) + \")\"}))\nunion(tables: [k0, k1, k2, k3, k4, k5])\n  |> group()\n  |> pivot(rowKey: [\"m\"], columnKey: [\"k\"], valueColumn: \"v\")\n  |> sort(columns: [\"m\"])\n  |> map(fn: (r) => ({r with Monat: monate[r.m - 1]}))\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 9,
+      "type": "table",
+      "title": "Monatswerte je Kalendermonat",
+      "description": "Wärmster/kältester Monat (Ø) und nassester/trockenster Monat je Kalendermonat, mit Jahr. Ø und trockenster nur vollständige Monate.",
+      "gridPos": {
+        "h": 14,
+        "w": 10,
+        "x": 14,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Monat": true,
+              "0 wärmster": true,
+              "1 kältester": true,
+              "2 nassester": true,
+              "3 trockenster": true
+            },
+            "indexByName": {
+              "Monat": 0,
+              "0 wärmster": 1,
+              "1 kältester": 2,
+              "2 nassester": 3,
+              "3 trockenster": 4
+            },
+            "renameByName": {
+              "0 wärmster": "wärmster",
+              "1 kältester": "kältester",
+              "2 nassester": "nassester",
+              "3 trockenster": "trockenster"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nmonM = mon |> map(fn: (r) => ({r with m: date.month(t: r._time)})) |> group(columns: [\"m\"])\nmonVollM = monVoll |> map(fn: (r) => ({r with m: date.month(t: r._time)})) |> group(columns: [\"m\"])\nk0 = monVollM |> max(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({m: r.m, k: \"0 wärmster\", v: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C  (\" + string(v: date.year(t: r._time)) + \")\"}))\nk1 = monVollM |> min(column: \"Temperatur_Durchschnitt\")\n  |> map(fn: (r) => ({m: r.m, k: \"1 kältester\", v: zahl(v: r.Temperatur_Durchschnitt, d: 100.0) + \" °C  (\" + string(v: date.year(t: r._time)) + \")\"}))\nk2 = monM |> max(column: \"RegenmengeMonat\")\n  |> map(fn: (r) => ({m: r.m, k: \"2 nassester\", v: zahl(v: r.RegenmengeMonat, d: 10.0) + \" l/m²  (\" + string(v: date.year(t: r._time)) + \")\"}))\nk3 = monVollM |> min(column: \"RegenmengeMonat\")\n  |> map(fn: (r) => ({m: r.m, k: \"3 trockenster\", v: zahl(v: r.RegenmengeMonat, d: 10.0) + \" l/m²  (\" + string(v: date.year(t: r._time)) + \")\"}))\nunion(tables: [k0, k1, k2, k3])\n  |> group()\n  |> pivot(rowKey: [\"m\"], columnKey: [\"k\"], valueColumn: \"v\")\n  |> sort(columns: [\"m\"])\n  |> map(fn: (r) => ({r with Monat: monate[r.m - 1]}))\n"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 10,
+      "title": "Jahresvergleich",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 11,
+      "type": "barchart",
+      "title": "Jahresmittel",
+      "description": "* = unvollständiges Jahr (Stationsstart 06.2023 bzw. laufendes Jahr inkl. laufendem Monat)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "lineWidth": 1,
+            "axisPlacement": "auto",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "axisSoftMin": 0,
+            "axisSoftMax": 16
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Jahresmittel"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.35,
+        "groupWidth": 0.7,
+        "fullHighlight": false,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "orientation": "vertical",
+        "showValue": "always",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
+        },
+        "xField": "Jahr",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Jahr": true,
+              "Jahresmittel": true
+            },
+            "indexByName": {
+              "Jahr": 0,
+              "Jahresmittel": 1
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nlfdStart = date.truncate(t: now(), unit: 1mo)\nlfd = from(bucket: \"iobroker\")\n  |> range(start: lfdStart)\n  |> filter(fn: (r) => r._measurement == \"weather_monthly_running\")\n  |> last()\n  |> filter(fn: (r) => date.monthDay(t: now()) > 1)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: lfdStart, tage: float(v: date.monthDay(t: now()) - 1), teil: 1.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.WarmeTage, Sommertage: r.Sommertage, heisseTage: r.HeisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.KalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nfertig = mon\n  |> map(fn: (r) => ({_time: r._time, tage: r.tage, teil: if exists r.Teilmonat then r.Teilmonat else 0.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.warmeTage, Sommertage: r.Sommertage, heisseTage: r.heisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.kalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nunion(tables: [fertig, lfd])\n  |> map(fn: (r) => ({r with jahr: date.year(t: r._time)}))\n  |> group(columns: [\"jahr\"])\n  |> reduce(identity: {n: 0, teil: 0.0, tage: 0.0, tsum: 0.0, regen: 0.0, warm: 0.0, sommer: 0.0, heiss: 0.0, tropen: 0.0,\n                       kalt: 0.0, frost: 0.0, eis: 0.0},\n      fn: (r, accumulator) => ({n: accumulator.n + 1, teil: accumulator.teil + r.teil, tage: accumulator.tage + r.tage,\n          tsum: accumulator.tsum + r.Temperatur_Durchschnitt * r.tage, regen: accumulator.regen + r.RegenmengeMonat,\n          warm: accumulator.warm + r.warmeTage, sommer: accumulator.sommer + r.Sommertage, heiss: accumulator.heiss + r.heisseTage,\n          tropen: accumulator.tropen + r.Tropennaechte, kalt: accumulator.kalt + r.kalteTage, frost: accumulator.frost + r.Frosttage,\n          eis: accumulator.eis + r.Eistage}))\n  |> group()\n  |> sort(columns: [\"jahr\"])\n  |> map(fn: (r) => ({Jahr: string(v: r.jahr) + (if r.n < 12 or r.teil > 0.0 then \" *\" else \"\"),\n      Jahresmittel: math.round(x: r.tsum / r.tage * 100.0) / 100.0, Niederschlag: math.round(x: r.regen * 10.0) / 10.0,\n      \"warme Tage\": r.warm, Sommertage: r.sommer, \"heiße Tage\": r.heiss, \"Tropennächte\": r.tropen,\n      \"kalte Tage\": r.kalt, Frosttage: r.frost, Eistage: r.eis}))\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 12,
+      "type": "barchart",
+      "title": "Niederschlag",
+      "description": "* = unvollständiges Jahr (Stationsstart 06.2023 bzw. laufendes Jahr inkl. laufendem Monat)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "lineWidth": 1,
+            "axisPlacement": "auto",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "axisSoftMin": 0,
+            "axisSoftMax": 1000
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Niederschlag"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "suffix: l/m²"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.35,
+        "groupWidth": 0.7,
+        "fullHighlight": false,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "orientation": "vertical",
+        "showValue": "always",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
+        },
+        "xField": "Jahr",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Jahr": true,
+              "Niederschlag": true
+            },
+            "indexByName": {
+              "Jahr": 0,
+              "Niederschlag": 1
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nlfdStart = date.truncate(t: now(), unit: 1mo)\nlfd = from(bucket: \"iobroker\")\n  |> range(start: lfdStart)\n  |> filter(fn: (r) => r._measurement == \"weather_monthly_running\")\n  |> last()\n  |> filter(fn: (r) => date.monthDay(t: now()) > 1)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: lfdStart, tage: float(v: date.monthDay(t: now()) - 1), teil: 1.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.WarmeTage, Sommertage: r.Sommertage, heisseTage: r.HeisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.KalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nfertig = mon\n  |> map(fn: (r) => ({_time: r._time, tage: r.tage, teil: if exists r.Teilmonat then r.Teilmonat else 0.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.warmeTage, Sommertage: r.Sommertage, heisseTage: r.heisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.kalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nunion(tables: [fertig, lfd])\n  |> map(fn: (r) => ({r with jahr: date.year(t: r._time)}))\n  |> group(columns: [\"jahr\"])\n  |> reduce(identity: {n: 0, teil: 0.0, tage: 0.0, tsum: 0.0, regen: 0.0, warm: 0.0, sommer: 0.0, heiss: 0.0, tropen: 0.0,\n                       kalt: 0.0, frost: 0.0, eis: 0.0},\n      fn: (r, accumulator) => ({n: accumulator.n + 1, teil: accumulator.teil + r.teil, tage: accumulator.tage + r.tage,\n          tsum: accumulator.tsum + r.Temperatur_Durchschnitt * r.tage, regen: accumulator.regen + r.RegenmengeMonat,\n          warm: accumulator.warm + r.warmeTage, sommer: accumulator.sommer + r.Sommertage, heiss: accumulator.heiss + r.heisseTage,\n          tropen: accumulator.tropen + r.Tropennaechte, kalt: accumulator.kalt + r.kalteTage, frost: accumulator.frost + r.Frosttage,\n          eis: accumulator.eis + r.Eistage}))\n  |> group()\n  |> sort(columns: [\"jahr\"])\n  |> map(fn: (r) => ({Jahr: string(v: r.jahr) + (if r.n < 12 or r.teil > 0.0 then \" *\" else \"\"),\n      Jahresmittel: math.round(x: r.tsum / r.tage * 100.0) / 100.0, Niederschlag: math.round(x: r.regen * 10.0) / 10.0,\n      \"warme Tage\": r.warm, Sommertage: r.sommer, \"heiße Tage\": r.heiss, \"Tropennächte\": r.tropen,\n      \"kalte Tage\": r.kalt, Frosttage: r.frost, Eistage: r.eis}))\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 13,
+      "type": "barchart",
+      "title": "Warme Kenntage",
+      "description": "* = unvollständiges Jahr (Stationsstart 06.2023 bzw. laufendes Jahr inkl. laufendem Monat)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "gradientMode": "hue",
+            "lineWidth": 1,
+            "axisPlacement": "auto",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "axisSoftMin": 0
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "warme Tage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sommertage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "heiße Tage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tropennächte"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-orange"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.7,
+        "groupWidth": 0.7,
+        "fullHighlight": false,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "orientation": "vertical",
+        "showValue": "always",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
+        },
+        "xField": "Jahr",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Jahr": true,
+              "warme Tage": true,
+              "Sommertage": true,
+              "heiße Tage": true,
+              "Tropennächte": true
+            },
+            "indexByName": {
+              "Jahr": 0,
+              "warme Tage": 1,
+              "Sommertage": 2,
+              "heiße Tage": 3,
+              "Tropennächte": 4
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nlfdStart = date.truncate(t: now(), unit: 1mo)\nlfd = from(bucket: \"iobroker\")\n  |> range(start: lfdStart)\n  |> filter(fn: (r) => r._measurement == \"weather_monthly_running\")\n  |> last()\n  |> filter(fn: (r) => date.monthDay(t: now()) > 1)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: lfdStart, tage: float(v: date.monthDay(t: now()) - 1), teil: 1.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.WarmeTage, Sommertage: r.Sommertage, heisseTage: r.HeisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.KalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nfertig = mon\n  |> map(fn: (r) => ({_time: r._time, tage: r.tage, teil: if exists r.Teilmonat then r.Teilmonat else 0.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.warmeTage, Sommertage: r.Sommertage, heisseTage: r.heisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.kalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nunion(tables: [fertig, lfd])\n  |> map(fn: (r) => ({r with jahr: date.year(t: r._time)}))\n  |> group(columns: [\"jahr\"])\n  |> reduce(identity: {n: 0, teil: 0.0, tage: 0.0, tsum: 0.0, regen: 0.0, warm: 0.0, sommer: 0.0, heiss: 0.0, tropen: 0.0,\n                       kalt: 0.0, frost: 0.0, eis: 0.0},\n      fn: (r, accumulator) => ({n: accumulator.n + 1, teil: accumulator.teil + r.teil, tage: accumulator.tage + r.tage,\n          tsum: accumulator.tsum + r.Temperatur_Durchschnitt * r.tage, regen: accumulator.regen + r.RegenmengeMonat,\n          warm: accumulator.warm + r.warmeTage, sommer: accumulator.sommer + r.Sommertage, heiss: accumulator.heiss + r.heisseTage,\n          tropen: accumulator.tropen + r.Tropennaechte, kalt: accumulator.kalt + r.kalteTage, frost: accumulator.frost + r.Frosttage,\n          eis: accumulator.eis + r.Eistage}))\n  |> group()\n  |> sort(columns: [\"jahr\"])\n  |> map(fn: (r) => ({Jahr: string(v: r.jahr) + (if r.n < 12 or r.teil > 0.0 then \" *\" else \"\"),\n      Jahresmittel: math.round(x: r.tsum / r.tage * 100.0) / 100.0, Niederschlag: math.round(x: r.regen * 10.0) / 10.0,\n      \"warme Tage\": r.warm, Sommertage: r.sommer, \"heiße Tage\": r.heiss, \"Tropennächte\": r.tropen,\n      \"kalte Tage\": r.kalt, Frosttage: r.frost, Eistage: r.eis}))\n"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+      },
+      "id": 14,
+      "type": "barchart",
+      "title": "Kalte Kenntage",
+      "description": "* = unvollständiges Jahr (Stationsstart 06.2023 bzw. laufendes Jahr inkl. laufendem Monat)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "gradientMode": "hue",
+            "lineWidth": 1,
+            "axisPlacement": "auto",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "axisSoftMin": 0
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "kalte Tage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Frosttage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Eistage"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.7,
+        "groupWidth": 0.7,
+        "fullHighlight": false,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "orientation": "vertical",
+        "showValue": "always",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
+        },
+        "xField": "Jahr",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {
+              "Jahr": true,
+              "kalte Tage": true,
+              "Frosttage": true,
+              "Eistage": true
+            },
+            "indexByName": {
+              "Jahr": 0,
+              "kalte Tage": 1,
+              "Frosttage": 2,
+              "Eistage": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "b1593f92-ab1f-413e-8786-af6f05295e55"
+          },
+          "refId": "A",
+          "query": "import \"date\"\nimport \"math\"\nimport \"strings\"\nimport \"timezone\"\noption location = timezone.location(name: \"Europe/Berlin\")\nalle = true\nstart = if alle then 2023-01-01T00:00:00Z else date.truncate(t: time(v: (if alle then \"2023\" else \"${zeitraum}\") + \"-07-01T00:00:00Z\"), unit: 1y)\nstop = if alle then now() else date.add(d: 1y, to: start)\nmonate = [\"Januar\", \"Februar\", \"März\", \"April\", \"Mai\", \"Juni\", \"Juli\", \"August\", \"September\", \"Oktober\", \"November\", \"Dezember\"]\npad = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\ntagStr = (t) => pad(n: date.monthDay(t: t)) + \".\" + pad(n: date.month(t: t)) + \".\" + string(v: date.year(t: t))\nmonatStr = (t) => monate[date.month(t: t) - 1] + \" \" + string(v: date.year(t: t))\nzahl = (v, d) => strings.replaceAll(v: string(v: math.round(x: v * d) / d), t: \".\", u: \",\")\ntagNs = 86400000000000\nmon = from(bucket: \"iobroker\")\n  |> range(start: start, stop: stop)\n  |> filter(fn: (r) => r._measurement == \"wetter_monat\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with tage: float(v: (int(v: date.add(d: 1mo, to: r._time)) - int(v: r._time) + tagNs / 2) / tagNs)}))\nmonVoll = mon |> filter(fn: (r) => not exists r.Teilmonat or r.Teilmonat != 1.0)\nlfdStart = date.truncate(t: now(), unit: 1mo)\nlfd = from(bucket: \"iobroker\")\n  |> range(start: lfdStart)\n  |> filter(fn: (r) => r._measurement == \"weather_monthly_running\")\n  |> last()\n  |> filter(fn: (r) => date.monthDay(t: now()) > 1)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: lfdStart, tage: float(v: date.monthDay(t: now()) - 1), teil: 1.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.WarmeTage, Sommertage: r.Sommertage, heisseTage: r.HeisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.KalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nfertig = mon\n  |> map(fn: (r) => ({_time: r._time, tage: r.tage, teil: if exists r.Teilmonat then r.Teilmonat else 0.0,\n      Temperatur_Durchschnitt: r.Temperatur_Durchschnitt, RegenmengeMonat: r.RegenmengeMonat,\n      warmeTage: r.warmeTage, Sommertage: r.Sommertage, heisseTage: r.heisseTage, Tropennaechte: r.Tropennaechte,\n      kalteTage: r.kalteTage, Frosttage: r.Frosttage, Eistage: r.Eistage}))\nunion(tables: [fertig, lfd])\n  |> map(fn: (r) => ({r with jahr: date.year(t: r._time)}))\n  |> group(columns: [\"jahr\"])\n  |> reduce(identity: {n: 0, teil: 0.0, tage: 0.0, tsum: 0.0, regen: 0.0, warm: 0.0, sommer: 0.0, heiss: 0.0, tropen: 0.0,\n                       kalt: 0.0, frost: 0.0, eis: 0.0},\n      fn: (r, accumulator) => ({n: accumulator.n + 1, teil: accumulator.teil + r.teil, tage: accumulator.tage + r.tage,\n          tsum: accumulator.tsum + r.Temperatur_Durchschnitt * r.tage, regen: accumulator.regen + r.RegenmengeMonat,\n          warm: accumulator.warm + r.warmeTage, sommer: accumulator.sommer + r.Sommertage, heiss: accumulator.heiss + r.heisseTage,\n          tropen: accumulator.tropen + r.Tropennaechte, kalt: accumulator.kalt + r.kalteTage, frost: accumulator.frost + r.Frosttage,\n          eis: accumulator.eis + r.Eistage}))\n  |> group()\n  |> sort(columns: [\"jahr\"])\n  |> map(fn: (r) => ({Jahr: string(v: r.jahr) + (if r.n < 12 or r.teil > 0.0 then \" *\" else \"\"),\n      Jahresmittel: math.round(x: r.tsum / r.tage * 100.0) / 100.0, Niederschlag: math.round(x: r.regen * 10.0) / 10.0,\n      \"warme Tage\": r.warm, Sommertage: r.sommer, \"heiße Tage\": r.heiss, \"Tropennächte\": r.tropen,\n      \"kalte Tage\": r.kalt, Frosttage: r.frost, Eistage: r.eis}))\n"
+        }
+      ]
+    }
+  ]
+}

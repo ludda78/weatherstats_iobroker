@@ -1,6 +1,24 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- `writeMonthlyStats2InfluxDB_v2.js` V0.3: schreibt zusätzlich das Measurement `wetter_monat`
+  (ein Punkt pro Monat, Zeitstempel = Monatserster, feste Feldnamen) für Grafana-Dashboards mit Jahres-Auswahl
+- `tools/wetter_monat_backfill.py`: erzeugt `wetter_monat` für 06.2023 bis Vormonat als Line-Protocol-Datei
+  (Ecowitt-Export + Influx-Rohdaten, Tageslogik wie im Hauptscript)
+- `tools/grafana_jahresstatistik.py`: baut in den Dashboard-Export den Bereich „Jahresstatistik“ mit Jahres-Auswahl
+  (Kacheln + 16 Monatsdiagramme aus `wetter_monat`, laufender Monat als „(lfd.)“) → `grafana/Wetterstatistik.json`
+- `Korrektur_2026-08.js` (einmalig): August 2026 in `Data.2026.08`/`Data.2026.August.*` und die Jahreswerte 2026
+  aus `wetter_monat` korrigieren (weatherStats lief am 21., 22., 24. und 25.08.2026 nicht); mit Trockenlauf
+- Measurement `wetter_tag` (ein Punkt pro Tag, Zeitstempel = Tag 00:00 Ortszeit; Felder Temperatur_Durchschnitt,
+  Temperatur_Tiefstwert, Temperatur_Hoechstwert, Regenmenge, Windboee_Max, ab V0.4 auch Sonnenscheindauer, Solarenergie;
+  Teiltag=1 nur im Backfill bei Datenlücke ≥ 3 h)
+  - `Wetter_aktuell_Monat_Jahr.js` V0.4: schreibt um 01:05 den Vortag (nur wenn weatherStats heute gelaufen ist)
+  - `Ausfall_Nachholen.js`: schreibt beim Nachholen auch `wetter_tag`
+  - `tools/wetter_monat_backfill.py`: neue Option `--tage-out` (Tageswerte ab 03.06.2023)
+- `tools/grafana_rekorde.py` → `grafana/Wetter-Rekorde.json`: Dashboard „Wetter-Rekorde“ mit Auswahl Zeitraum
+  (alle/Jahr): Rekordtabelle (Tag, Perioden, Monat, Jahr) mit Datum, Top 10, Monatsrekorde je Kalendermonat,
+  Jahresvergleich
 
 ## [2.3.3] – 2026-11-05
 ### Changed

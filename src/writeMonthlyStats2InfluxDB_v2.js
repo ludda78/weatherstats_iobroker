@@ -1,3 +1,4 @@
+// v0.3 – zusätzlich Measurement wetter_monat (ein Punkt pro Monat, Zeitstempel = Monatserster 00:00)
 // v0.2 – über global/influx
 // Wetter-Statistik des Vormonats einmal in InfluxDB schreiben
 // Läuft am 1. jedes Monats um 01:48 Uhr (nach monthlyStatsCreateApply_V1)
@@ -38,12 +39,15 @@ async function writeMonthlyStats(attempt = 1) {
     const measurement = `wetterstatistik_${year}`;
     const basePath = `0_userdata.0.Statistik.Wetter.Data.${year}.${monthName}`;
 
-    const fields = [];
+    const fields = [], monatFields = [];
     for (const [dpName, baseKey] of Object.entries(rawTemplate)) {
         const state = await getStateAsync(`${basePath}.${dpName}`);
         if (!state || state.val === null || state.val === '') continue;
         const v = Number(state.val);
-        if (Number.isFinite(v)) fields.push(`${baseKey}_${monthName}_${year}=${v}`);
+        if (Number.isFinite(v)) {
+            fields.push(`${baseKey}_${monthName}_${year}=${v}`);
+            monatFields.push(`${baseKey}=${v}`);
+        }
     }
 
     if (!fields.length) {
@@ -51,7 +55,14 @@ async function writeMonthlyStats(attempt = 1) {
         return;
     }
 
-    const ok = await influxWrite(`${measurement} ${fields.join(',')}`, 'wetter_monat');
+    // wetter_monat: feste Feldnamen, Monat steckt im Zeitstempel (Monatserster 00:00 Ortszeit, ns)
+    const tsNs = `${last.getTime()}000000`;
+    const lines = [
+        `${measurement} ${fields.join(',')}`,
+        `wetter_monat ${monatFields.join(',')} ${tsNs}`,
+    ].join('\n');
+
+    const ok = await influxWrite(lines, 'wetter_monat');
     if (ok) {
         console.log(`Monatsdaten ${monthName} ${year} geschrieben (${fields.length} Werte)`);
     } else if (attempt < 3) {

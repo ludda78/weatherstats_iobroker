@@ -116,3 +116,20 @@ Die gewählte Methodik stellt sicher:
 - Vergleichbarkeit zwischen Monaten und Jahren
 - Stabilität bei unregelmäßigen Messintervallen
 - Nachvollziehbarkeit für langfristige Auswertungen (z. B. Grafana)
+
+---
+
+## 6. Neuberechnung der Monatswerte (Dezember 2026)
+
+Die Monatswerte im Measurement `wetter_monat` (Grafana) wurden für 06.2023–11.2026 einheitlich mit dieser
+Methodik aus den Rohdaten neu berechnet (`tools/wetter_monat_backfill.py`). Die frühere Monatsstatistik
+(`wetterstatistik_<Jahr>`, `Data.<Jahr>.*`) weicht bis 06.2025 davon ab:
+
+- Der Tagesdurchschnitt war damals noch ein **einfacher Mittelwert der Messpunkte**. Da tagsüber mehr Messpunkte
+  anfallen als nachts, lag er meist zu hoch (bis 1,5 °C).
+- An einzelnen Tagen lief das Script nicht → fehlende Tage bei Regen, Regentagen und Kenntagen.
+
+Ø-Temperatur alt → neu (Auswahl): 08.2024 19,9 → 20,8 · 10.2024 12,3 → 11,6 · 03.2025 8,2 → 6,8 ·
+04.2025 13,0 → 11,5 · 05.2025 14,9 → 13,7 · 06.2025 19,5 → 18,7 · 08.2026 20,4 → 19,9 (4 Tage fehlten).
+Ab 07.2025 stimmen alte und neue Werte überein. Die Regensummen der Neuberechnung decken sich mit dem
+Gesamtzähler `Regen_Total` der Station.

@@ -6,6 +6,56 @@ Offene Punkte, Bugs und Ideen. Erledigtes nach unten in „Erledigt“ verschieb
 
 ## Offen
 
+### [Feature] Monatswerte für Grafana: Measurement `wetter_monat` — **in Arbeit (10.12.2026)**
+- Ziel: ein Grafana-Dashboard mit Jahres-Auswahl statt kopierter Panels pro Jahr.
+- Neues Measurement `wetter_monat`: ein Punkt pro Monat, Zeitstempel = Monatserster 00:00 (Europe/Berlin),
+  feste Feldnamen (`Eistage`, `RegenmengeMonat`, `Temperatur_Durchschnitt`, …), `Teilmonat=1` bei unvollständigem Monat.
+- `writeMonthlyStats2InfluxDB_v2.js` V0.3 schreibt es zusätzlich (Repo, noch nicht auf dem PI).
+- Backfill 06.2023–11.2026 mit `tools/wetter_monat_backfill.py` → Line-Protocol-Datei, Import über die Influx-UI.
+  Quellen: Ecowitt-Export 03.06.–05.08.2023 (Juni = Teilmonat), Regen bis 20.09.2023 aus Ecowitt
+  (Influx hat `Regen_Tag` erst ab 21.09.2023), sonst Influx-Rohdaten.
+- Befund: Die alte Monatsstatistik `wetterstatistik_2024`/`_2025` ist bis 06.2025 unvollständig (fehlende Tage →
+  Regen/Zähltage zu niedrig, z. B. Juni 2024 26,4 statt 39,6 mm; Ø-Temperatur noch arithmetisch, bis 1,5 °C zu hoch).
+  Die Neuberechnung stimmt mit dem Gesamtzähler `Regen_Total` überein und ab 07.2025 mit der alten Statistik.
+  Abweichung auch 08.2026 (warme Tage 29 statt 25, Regentage 10 statt 9).
+- Werte am 10.12.2026 freigegeben und importiert (42 Monate geprüft).
+- Dashboard-Bereich „Jahresstatistik“ mit `$jahr` erzeugt: `tools/grafana_jahresstatistik.py` → `grafana/Wetterstatistik.json`.
+- Offen: Dashboard in Grafana importieren + prüfen, alte Jahres-Rows entfernen, Script auf PI, alten Schreibweg später abschalten,
+  ggf. Jahreswerte 2026 in ioBroker korrigieren.
+
+### [Daten] August 2026: 4 Tage nicht verbucht — **Korrektur-Script im Repo, auf PI ausführen (vor 31.12.2026!)**
+- weatherStats lief am 21., 22., 24. und 25.08.2026 nicht (alle Monatswerte in `weather_monthly_running` stehen an
+  diesen Tagen still; der 01:05-Writer lief). Ursache unbekannt — ioBroker-Log vom August prüfen, falls noch vorhanden.
+- Folge: August warme Tage 25 statt 29, Sommertage 16 statt 17, Regentage 9 statt 10, Regen 47,7 statt 48,8 l/m²,
+  Ø 20,36 statt 19,92 °C; Jahreswerte 2026 entsprechend zu niedrig, Jahresmittel leicht falsch.
+- Korrektur: `src/Korrektur_2026-08.js` (erst Trockenlauf). Muss vor dem Jahreswechsel laufen, sonst wird
+  `Jahreswerte.VorJahre.2026` mit den falschen Werten archiviert.
+- Vorbeugung: Watchdog Stufe 2 (Morgen-Check, ob weatherStats gelaufen ist) hätte das gemeldet.
+
+### [Prüfen] Jahreswechsel-Themen (Notizen des Users vom 01.01.2026, geprüft 13.12.2026)
+- Silvester-Werte im neuen Jahr: in Influx sauber (am 01.01.2026 alle Jahreswerte 0, Reset ok) — erledigt.
+- Jahresregenmenge am 01.01. noch die alte: Die Station setzt `Regen_Jahr` (und `Regen_Total`) erst am 01.01.
+  gegen 18 Uhr zurück (2026: zwischen 16 und 18 Uhr), der 01:05-Writer schreibt also am 01.01. noch die Vorjahressumme.
+  Neuer Dashboard-Bereich ist nicht betroffen (Jahresregen = Summe der Monate). Optional: in
+  `Wetter_aktuell_Monat_Jahr.js` am 01.01. `RegenmengeJahr = Regen_Tag` schreiben.
+- Jahresstatistik als Datenpunkte/Influx: `wetterstatistik_Jahr_<Jahr>` wird von einem Script geschrieben, das nicht im
+  Repo ist (2025: Punkte an vielen einzelnen Tagen bis 09.2026). Script vom PI holen. Mit `wetter_monat` lässt sich die
+  Jahresstatistik jedes Jahres in Grafana ohnehin berechnen (Bereich „Jahresstatistik“).
+- Updates aus GitHub: Update-Check nutzt `releases/latest` → nur ein GitHub-Release löst die Meldung aus; Scripte werden
+  nicht automatisch übernommen.
+
+### [Daten/Feature] Rekordwerte prüfen + Rekord-Dashboard
+- Nach dem Backfill von `wetter_monat` (Werte am 10.12.2026 vom User freigegeben): Rekordwerte in ioBroker
+  gegen die Neuberechnung aus den Rohdaten (06.2023–heute) prüfen und ggf. korrigieren; die alte Monatsstatistik
+  war bis 06.2025 unvollständig, Rekorde können also fehlen oder falsch datiert sein (z. B. Regenmenge Monat).
+  Vorhandenes Werkzeug: `src/Rekordwerte_Backfill.js`.
+- Rekorde zusätzlich in Grafana anzeigen (eigenes Dashboard oder Bereich im Wetterstatistik-Dashboard).
+- Stand 13.12.2026: Measurement `wetter_tag` (ein Punkt pro Tag) eingeführt, Backfill-Datei
+  `import/wetter_tag_backfill.lp` (1289 Tage 03.06.2023–12.12.2026, 21 Teiltage mit Datenlücke ≥ 3 h markiert),
+  Dashboard `grafana/Wetter-Rekorde.json` (`tools/grafana_rekorde.py`), alle Abfragen gegen die Backfill-Daten getestet.
+  Offen: Import Backfill + Dashboard, `Wetter_aktuell_Monat_Jahr.js` V0.4 und `Ausfall_Nachholen.js` auf den Pi,
+  ioBroker-`Rekordwerte.*` mit der Rekordtabelle vergleichen (Werte vom User) und ggf. korrigieren.
+
 ### [Sicherheit] Token-Inventur InfluxDB
 Stand `influx auth list` 03.11.2026:
 
